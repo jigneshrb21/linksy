@@ -1,0 +1,11 @@
+services:
+  backend:
+    build: .
+    environment:
+      APP_BASE_URL: http://localhost
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend

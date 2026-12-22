@@ -1,5 +1,6 @@
-
 # Linksy 🔗
+
+**Live demo:** https://linksy-frontend.onrender.com
 
 A containerized URL-shortening application built with Java 25, Spring Boot, React, Nginx, and PostgreSQL. The backend uses Spring Data JPA/Hibernate and is designed to run with Supabase PostgreSQL. The frontend is a Vite/React single-page application served by an unprivileged Nginx container.
 
@@ -23,7 +24,7 @@ A containerized URL-shortening application built with Java 25, Spring Boot, Reac
                    Supabase PostgreSQL
 ```
 
-- **Frontend:** React 19 + Vite, responsive workspace, URL creation, custom aliases, expiry dates, link list, click totals, search, and status filters.
+- **Frontend:** React 19 + Vite, responsive dashboard, URL creation, custom aliases, expiry dates, link list, click totals, search, and status filters.
 - **Edge/reverse proxy:** Nginx serves static assets, applies a per-IP request limit to link creation, and forwards API and short-code redirect requests to Spring Boot.
 - **Backend:** Java 25, Spring Boot 4.1, Spring Data JPA, Hibernate, validation, and centralized exception handling.
 - **Database:** Supabase PostgreSQL in deployment; H2 remains available for direct local backend development.
@@ -34,7 +35,7 @@ A containerized URL-shortening application built with Java 25, Spring Boot, Reac
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/shorten` | Creates a short link. Accepts `originalUrl`, optional `customAlias`, and optional `expiryDate`. |
-| `GET` | `/api/urls` | Returns link records for the private workspace. Requires `X-Admin-Key`. |
+| `GET` | `/api/urls` | Returns link records for the private workspace. Public: no authentication. |
 | `GET` | `/api/health` | Lightweight container health endpoint. |
 | `GET` | `/{shortCode}` | Redirects to the original URL (HTTP 302); expired links return HTTP 410. |
 
@@ -46,9 +47,7 @@ curl -X POST http://localhost:8080/api/shorten \
   -d '{"originalUrl":"https://example.com/a/long/path"}'
 ```
 
-The dashboard endpoint is protected with a server-side `ADMIN_API_KEY`. The frontend asks for this workspace key and keeps it in `sessionStorage` for the current browser session; it is not compiled into the frontend bundle.
-
-This is a lightweight single-owner access gate, not a multi-user identity system. A public multi-tenant SaaS would need proper user authentication, authorization, and per-user link ownership.
+The dashboard has no authentication: anyone who can open the site can see every saved link and its click count. Do not shorten private or sensitive URLs.
 
 ## Run with Docker Compose
 
@@ -60,13 +59,7 @@ This is a lightweight single-owner access gate, not a multi-user identity system
    Copy-Item .env.example .env
    ```
 
-3. Edit `.env` and provide the Supabase PostgreSQL **session pooler** JDBC URL, username, password, and a long random `ADMIN_API_KEY`.
-
-   In PowerShell, generate a 64-character value with:
-
-   ```powershell
-   [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
-   ```
+3. Edit `.env` and provide the Supabase PostgreSQL **session pooler** JDBC URL, username, and password. `docker-compose.yml` still expects `ADMIN_API_KEY` to be set, so keep any placeholder value; the application does not use it.
 
 4. Set `APP_BASE_URL` to the public origin where Nginx is reachable. For local Compose, use:
 
@@ -80,7 +73,7 @@ This is a lightweight single-owner access gate, not a multi-user identity system
    docker compose up --build -d
    ```
 
-6. Open `http://localhost:8080`. Enter the `ADMIN_API_KEY` value to unlock the dashboard.
+6. Open `http://localhost:8080`. The dashboard loads directly.
 
 7. View logs or stop the stack:
 
@@ -112,8 +105,8 @@ Set these backend environment variables in the backend service's secret/environm
 DB_URL=jdbc:postgresql://<Supabase-session-pooler-host>:5432/postgres?sslmode=require
 DB_USERNAME=postgres.<project-ref>
 DB_PASSWORD=<database-password>
-ADMIN_API_KEY=<long-random-secret>
 APP_BASE_URL=https://<your-frontend-domain>
+CORS_ALLOWED_ORIGIN=https://<your-frontend-domain>
 ```
 
 **Important deployment notes:**
@@ -124,6 +117,13 @@ APP_BASE_URL=https://<your-frontend-domain>
 - Retain your existing Supabase database and credentials when updating the backend deployment. Do not create a new database just for this deployment.
 - Keep all secrets in the hosting provider's environment settings, not in GitHub.
 
+## Deploy on Render
+
+Create two Docker web services from this repository.
+
+- **Backend:** repository root. Set the database variables, `APP_BASE_URL` and `CORS_ALLOWED_ORIGIN`.
+- **Frontend:** Root Directory `frontend`. Set `BACKEND_URL` to the backend URL (no trailing slash) and `PORT` to `8080`.
+
 ## Local development without Docker
 
 ### Backend
@@ -133,7 +133,6 @@ The backend defaults to in-memory H2 if `DB_URL` is not set.
 In PowerShell:
 
 ```powershell
-$env:ADMIN_API_KEY = "your-local-workspace-key"
 $env:APP_BASE_URL = "http://localhost:8080"
 $env:CORS_ALLOWED_ORIGIN = "http://localhost:5173"
 
@@ -161,8 +160,8 @@ For the container build, `.env` is excluded and the API base remains relative so
 ## Production notes
 
 - Keep `.env` and all provider secrets out of Git. `.env.example` contains placeholders only.
-- Use HTTPS at the public ingress and use a strong, unique `ADMIN_API_KEY`.
-- The admin key is a simple shared-key gate. Do not treat it as a replacement for full user accounts, per-user authorization, or audit logging.
+- Use HTTPS at the public ingress.
+- Add user accounts and per-user link ownership before storing anything private.
 - Public URL shortening remains available to callers. Nginx applies a basic per-IP limit of 30 creation requests per minute with a small burst allowance; add abuse detection, bot protection, and monitoring before operating this as a public high-volume service.
 - Redis caching on the redirect path (`shortCode → originalUrl`) can reduce database load on frequent reads.
 - Database schema changes should eventually move from `spring.jpa.hibernate.ddl-auto=update` to versioned Flyway/Liquibase migrations.

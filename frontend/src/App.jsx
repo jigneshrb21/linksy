@@ -25,10 +25,6 @@ function isExpired(value) {
 function App() {
   const [activePage, setActivePage] = useState('overview')
   const [urls, setUrls] = useState([])
-  const [adminKey, setAdminKey] = useState(() => sessionStorage.getItem('linksy-admin-key') || '')
-  const [keyInput, setKeyInput] = useState('')
-  const [authError, setAuthError] = useState('')
-  const [checkingKey, setCheckingKey] = useState(false)
   const [loadingUrls, setLoadingUrls] = useState(true)
   const [refreshError, setRefreshError] = useState('')
   const [originalUrl, setOriginalUrl] = useState('')
@@ -43,26 +39,19 @@ function App() {
   const [filter, setFilter] = useState('all')
 
   const loadUrls = useCallback(async () => {
-    if (!adminKey) return
     setLoadingUrls(true)
     setRefreshError('')
     try {
-      const data = await getUrls(adminKey)
+      const data = await getUrls()
       setUrls(Array.isArray(data) ? data : [])
     } catch (error) {
-      if (error.message?.includes('Invalid workspace access key')) {
-        sessionStorage.removeItem('linksy-admin-key')
-        setAdminKey('')
-        setAuthError('That workspace key was not accepted. Please try again.')
-      } else {
-        setRefreshError(error.message || 'Could not load your links.')
-      }
+      setRefreshError(error.message || 'Could not load your links.')
     } finally {
       setLoadingUrls(false)
     }
-  }, [adminKey])
+  }, [])
 
-  // Fetching on mount and on key change is intentional; loadUrls manages its own loading state.
+  // Fetching on mount is intentional; loadUrls manages its own loading state.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadUrls() }, [loadUrls])
 
@@ -82,25 +71,6 @@ function App() {
 
   const shortUrlBase = (import.meta.env.VITE_PUBLIC_SHORT_URL_BASE || window.location.origin).replace(/\/$/, '')
   const shortUrlFor = code => `${shortUrlBase}/${code}`
-
-  async function handleUnlock(event) {
-    event.preventDefault()
-    const candidate = keyInput.trim()
-    if (!candidate) return
-    setCheckingKey(true)
-    setAuthError('')
-    try {
-      const data = await getUrls(candidate)
-      sessionStorage.setItem('linksy-admin-key', candidate)
-      setAdminKey(candidate)
-      setUrls(Array.isArray(data) ? data : [])
-      setKeyInput('')
-    } catch (error) {
-      setAuthError(error.message || 'Unable to verify workspace key.')
-    } finally {
-      setCheckingKey(false)
-    }
-  }
 
   async function copyText(value, key) {
     try {
@@ -145,24 +115,6 @@ function App() {
     if (page === 'links') setSearch('')
   }
 
-  if (!adminKey) {
-    return (
-        <main className="auth-screen">
-          <form className="auth-card" onSubmit={handleUnlock}>
-            <a className="brand auth-brand" href="#home"><span className="brand-mark">L</span><span>linksy<span className="brand-period">.</span></span></a>
-            <div className="eyebrow">PRIVATE WORKSPACE</div>
-            <h1>Welcome back<span className="heading-dot">.</span></h1>
-            <p>Enter your workspace access key to view and manage your links.</p>
-            <label className="field-label" htmlFor="workspace-key">Workspace access key</label>
-            <input id="workspace-key" className="auth-input" type="password" autoComplete="current-password" value={keyInput} onChange={e => setKeyInput(e.target.value)} placeholder="Enter your access key" required />
-            {authError && <div className="inline-error" role="alert">{authError}</div>}
-            <button className="primary-button auth-submit" type="submit" disabled={checkingKey || !keyInput.trim()}>{checkingKey ? <><span className="spinner"/> Verifying…</> : <>Unlock workspace <Icon>→</Icon></>}</button>
-            <small>Your key is kept only in this browser session.</small>
-          </form>
-        </main>
-    )
-  }
-
   return (
       <div className="app-shell">
         <aside className="sidebar">
@@ -176,12 +128,12 @@ function App() {
           </nav>
           <div className="sidebar-bottom">
             <div className="upgrade-card"><span className="upgrade-spark">✦</span><strong>Make every link count.</strong><p>Your links, organized in one simple place.</p><span className="plan-pill">LINKSY WORKSPACE</span></div>
-            <div className="profile-row"><span className="profile-avatar">JA</span><span><strong>Workspace owner</strong><small>Personal account</small></span><button className="lock-button" onClick={() => { sessionStorage.removeItem('linksy-admin-key'); setAdminKey(''); setUrls([]) }} aria-label="Lock workspace" title="Lock workspace">↪</button></div>
+            <div className="profile-row"><span className="profile-avatar">JA</span><span><strong>Workspace owner</strong><small>Personal account</small></span></div>
           </div>
         </aside>
 
         <main className="main-content">
-          <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{activePage === 'links' ? 'My links' : 'Overview'}</strong></div><div className="topbar-actions"><span className="status-dot"/> Private workspace <span className="topbar-divider"/><button className="help-button" onClick={() => window.open('https://github.com/jigneshrb21/linksy', '_blank', 'noopener,noreferrer')}>Help & docs <Icon>↗</Icon></button></div></header>
+          <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{activePage === 'links' ? 'My links' : 'Overview'}</strong></div><div className="topbar-actions"><span className="status-dot"/> Workspace <span className="topbar-divider"/><button className="help-button" onClick={() => window.open('https://github.com/jigneshrb21/linksy', '_blank', 'noopener,noreferrer')}>Help & docs <Icon>↗</Icon></button></div></header>
 
           <div className="content-wrap">
             {activePage === 'overview' ? (

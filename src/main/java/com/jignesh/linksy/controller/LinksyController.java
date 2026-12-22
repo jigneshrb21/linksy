@@ -9,8 +9,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Map;
 
 @RestController
@@ -18,9 +16,6 @@ public class LinksyController {
 
     @Value("${app.base-url}")
     private String baseUrl;
-
-    @Value("${app.admin-api-key:}")
-    private String adminApiKey;
 
     private final LinksyService linksyService;
 
@@ -42,20 +37,7 @@ public class LinksyController {
     }
 
     @GetMapping("/api/urls")
-    public ResponseEntity<?> getAllUrls(
-            @RequestHeader(value = "X-Admin-Key", required = false) String suppliedKey) {
-        if (adminApiKey == null || adminApiKey.isBlank()) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(Map.of("error", "Dashboard access is not configured on this server."));
-        }
-
-        if (suppliedKey == null || !MessageDigest.isEqual(
-                adminApiKey.getBytes(StandardCharsets.UTF_8),
-                suppliedKey.getBytes(StandardCharsets.UTF_8))) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Invalid workspace access key."));
-        }
-
+    public ResponseEntity<?> getAllUrls() {
         return ResponseEntity.ok(linksyService.getAllUrls());
     }
 

@@ -17,13 +17,13 @@ async function request(path, options = {}) {
   if (response.status === 204) return null;
   const contentType = response.headers.get('content-type') || '';
   const data = contentType.includes('application/json')
-    ? await response.json().catch(() => ({}))
-    : await response.text().catch(() => '');
+      ? await response.json().catch(() => ({}))
+      : await response.text().catch(() => '');
 
   if (!response.ok) {
     const message = typeof data === 'object' && data?.error
-      ? data.error
-      : `Request failed (${response.status}). Please try again.`;
+        ? data.error
+        : `Request failed (${response.status}). Please try again.`;
     throw new Error(message);
   }
   return data;
@@ -40,6 +40,6 @@ export function shortenUrl({ originalUrl, customAlias, expiryDate }) {
   });
 }
 
-export function getUrls(adminKey) {
-  return request('/api/urls', { headers: { 'X-Admin-Key': adminKey } });
+export function getUrls() {
+  return request('/api/urls');
 }

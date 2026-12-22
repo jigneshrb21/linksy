@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class LinksyService {
@@ -22,6 +23,18 @@ public class LinksyService {
     }
 
     public String shortenUrl(String originalUrl, String customAlias, LocalDateTime expiryDate) {
+        // Without a custom alias, reuse the link already made for this URL and expiry date.
+        if (customAlias == null || customAlias.isBlank()) {
+            for (UrlMapping existing : urlMappingRepository.findByOriginalUrl(originalUrl)) {
+                boolean expired = existing.getExpiryDate() != null
+                        && existing.getExpiryDate().isBefore(LocalDateTime.now());
+                if (existing.getShortCode() != null && !expired
+                        && Objects.equals(existing.getExpiryDate(), expiryDate)) {
+                    return existing.getShortCode();
+                }
+            }
+        }
+
         UrlMapping mapping = new UrlMapping();
         mapping.setOriginalUrl(originalUrl);
         mapping.setCreatedAt(LocalDateTime.now());
@@ -68,4 +81,3 @@ public class LinksyService {
                 .toList();
     }
 }
-

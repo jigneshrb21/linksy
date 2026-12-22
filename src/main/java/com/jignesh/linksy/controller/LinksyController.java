@@ -25,6 +25,13 @@ public class LinksyController {
 
     @PostMapping("/api/shorten")
     public ResponseEntity<Map<String, String>> shortenUrl(@Valid @RequestBody ShortenRequest request) {
+        // An address the redirect cannot parse would fail later, so reject it now.
+        try {
+            URI.create(request.getOriginalUrl());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "That URL contains invalid characters."));
+        }
+
         // Refuse to shorten one of this app's own links again.
         String ownHost = baseUrl.replaceFirst("(?i)^https?://", "").replaceAll("/+$", "").toLowerCase();
         String target = request.getOriginalUrl().replaceFirst("(?i)^https?://", "").toLowerCase();

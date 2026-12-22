@@ -2,6 +2,7 @@ package com.jignesh.linksy.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 
@@ -9,8 +10,12 @@ public class ShortenRequest {
 
     @NotBlank(message = "originalUrl must not be blank")
     @Pattern(regexp = "^(https?://.+)?$", message = "URL must start with http:// or https://")
+    @Size(max = 2048, message = "URL must be 2048 characters or fewer")
     private String originalUrl;
 
+    // Reserved words are paths that Nginx handles itself.
+    @Pattern(regexp = "^(?!(?i:api|health|assets)$)[a-zA-Z0-9_-]{0,32}$",
+            message = "Alias must be up to 32 letters, numbers, - or _, and not api, health or assets")
     private String customAlias;
 
     private LocalDateTime expiryDate;

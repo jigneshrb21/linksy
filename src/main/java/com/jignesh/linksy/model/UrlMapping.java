@@ -14,7 +14,7 @@ public class UrlMapping {
     @Column(unique = true)
     private String shortCode;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 2048)
     private String originalUrl;
 
     private LocalDateTime createdAt;

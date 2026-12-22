@@ -8,6 +8,7 @@ import com.jignesh.linksy.model.UrlMapping;
 import com.jignesh.linksy.repository.UrlMappingRepository;
 import com.jignesh.linksy.util.Base62Encoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,6 +23,7 @@ public class LinksyService {
         this.urlMappingRepository = urlMappingRepository;
     }
 
+    @Transactional
     public String shortenUrl(String originalUrl, String customAlias, LocalDateTime expiryDate) {
         // Without a custom alias, reuse the link already made for this URL and expiry date.
         if (customAlias == null || customAlias.isBlank()) {
@@ -51,7 +53,12 @@ public class LinksyService {
         }
 
         UrlMapping saved = urlMappingRepository.save(mapping);
-        saved.setShortCode(Base62Encoder.encode(saved.getId()));
+        String code = Base62Encoder.encode(saved.getId());
+        // A custom alias may already use this generated code.
+        while (urlMappingRepository.findByShortCode(code).isPresent()) {
+            code = code + "-";
+        }
+        saved.setShortCode(code);
         urlMappingRepository.save(saved);
 
         return saved.getShortCode();

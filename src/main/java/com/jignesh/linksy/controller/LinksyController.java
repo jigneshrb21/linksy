@@ -25,6 +25,13 @@ public class LinksyController {
 
     @PostMapping("/api/shorten")
     public ResponseEntity<Map<String, String>> shortenUrl(@Valid @RequestBody ShortenRequest request) {
+        // Refuse to shorten one of this app's own links again.
+        String ownHost = baseUrl.replaceFirst("(?i)^https?://", "").replaceAll("/+$", "").toLowerCase();
+        String target = request.getOriginalUrl().replaceFirst("(?i)^https?://", "").toLowerCase();
+        if (target.equals(ownHost) || target.startsWith(ownHost + "/")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "This is already a Linksy link."));
+        }
+
         String shortCode = linksyService.shortenUrl(request.getOriginalUrl(), request.getCustomAlias(), request.getExpiryDate());
         String shortUrl = baseUrl + "/" + shortCode;
         return ResponseEntity.ok(Map.of("shortUrl", shortUrl));
@@ -49,4 +56,3 @@ public class LinksyController {
                 .build();
     }
 }
-

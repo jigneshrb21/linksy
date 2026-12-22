@@ -66,6 +66,15 @@ class LinksyControllerTest {
     }
 
     @Test
+    void shortenUrlRejectsOwnShortLink() throws Exception {
+        mockMvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"originalUrl\":\"http://localhost:8080/abc123\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("This is already a Linksy link."));
+    }
+
+    @Test
     void shortenUrlAcceptsValidHttpsUrl() throws Exception {
         mockMvc.perform(post("/api/shorten")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -26,13 +26,33 @@ class LinksyControllerTest {
             public String shortenUrl(String originalUrl, String customAlias, LocalDateTime expiryDate) {
                 return "abc123";
             }
+
+            @Override
+            public void checkDatabaseConnection() {
+                // No database is needed for this controller unit test.
+            }
         };
         LinksyController controller = new LinksyController(stubService);
         ReflectionTestUtils.setField(controller, "baseUrl", "http://localhost:8080");
+        ReflectionTestUtils.setField(controller, "adminApiKey", "test-admin-key");
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    @Test
+    void healthEndpointReturnsUp() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void urlsEndpointRejectsRequestsWithoutAdminKey() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/urls"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid workspace access key."));
     }
 
     @Test

@@ -1,35 +1,45 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
-/**
- * Shortens the given URL using the backend API.
- *
- * @param {string} originalUrl - The original URL to shorten.
- * @returns {Promise<any>} Parsed JSON response from the server.
- */
-export async function shortenUrl(originalUrl) {
+async function request(path, options = {}) {
   let response;
   try {
-    response = await fetch(`${BASE_URL}/api/shorten`, {
-      method: 'POST',
+    response = await fetch(`${BASE_URL}${path}`, {
+      ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...options.headers,
       },
-      body: JSON.stringify({ originalUrl }),
     });
   } catch {
-    throw new Error('Could not reach the server');
+    throw new Error('Unable to reach Linksy. Check your connection and try again.');
   }
 
-  if (response.ok) {
-    return response.json();
-  }
+  if (response.status === 204) return null;
+  const contentType = response.headers.get('content-type') || '';
+  const data = contentType.includes('application/json')
+    ? await response.json().catch(() => ({}))
+    : await response.text().catch(() => '');
 
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error('Something went wrong');
+  if (!response.ok) {
+    const message = typeof data === 'object' && data?.error
+      ? data.error
+      : `Request failed (${response.status}). Please try again.`;
+    throw new Error(message);
   }
+  return data;
+}
 
-  throw new Error(data?.error || 'Something went wrong');
+export function shortenUrl({ originalUrl, customAlias, expiryDate }) {
+  return request('/api/shorten', {
+    method: 'POST',
+    body: JSON.stringify({
+      originalUrl,
+      ...(customAlias ? { customAlias } : {}),
+      ...(expiryDate ? { expiryDate } : {}),
+    }),
+  });
+}
+
+export function getUrls(adminKey) {
+  return request('/api/urls', { headers: { 'X-Admin-Key': adminKey } });
 }

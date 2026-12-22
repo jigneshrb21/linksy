@@ -1,11 +1,53 @@
+name: linksy
+
 services:
   backend:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: linksy-backend:local
+    restart: unless-stopped
     environment:
-      APP_BASE_URL: http://localhost
+      DB_URL: ${DB_URL:?Set DB_URL in your .env file (use the Supabase session pooler JDBC URL)}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in your .env file}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?Set a strong ADMIN_API_KEY in your .env file}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75.0 -XX:+UseContainerSupport}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+    networks:
+      - linksy-network
+
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: linksy-frontend:local
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
     ports:
-      - "80:80"
+      - "${FRONTEND_PORT:-8080}:8080"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - linksy-network
+
+networks:
+  linksy-network:
+    driver: bridge

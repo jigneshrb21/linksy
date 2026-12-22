@@ -58,6 +58,10 @@ public class LinksyService {
         return mapping.getOriginalUrl();
     }
 
+    public void checkDatabaseConnection() {
+        urlMappingRepository.count();
+    }
+
     public List<UrlResponse> getAllUrls() {
         return urlMappingRepository.findAll().stream()
                 .map(UrlResponse::fromEntity)

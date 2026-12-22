@@ -33,3 +33,10 @@ build/
 .vscode/
 application-local.properties
 .env
+# Local environment and generated frontend assets
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/node_modules/
+frontend/dist/

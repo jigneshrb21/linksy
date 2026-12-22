@@ -1,3 +1,15 @@
-frontend/
-target/
 .git
+.gitignore
+.idea
+.vscode
+frontend/
+.env
+.env.*
+!.env.example
+frontend/node_modules
+frontend/dist
+frontend/.env
+node_modules
+target
+*.log
+.DS_Store

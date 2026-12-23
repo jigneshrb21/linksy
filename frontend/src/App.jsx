@@ -1,37 +1,27 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getUrls, shortenUrl } from './services/api'
+import { useEffect, useState } from 'react'
+import { shortenUrl } from './services/api'
+import { getClient } from './auth'
+import Account from './Account'
+import MyLinks from './MyLinks'
 import './App.css'
 
-const base = (import.meta.env.VITE_PUBLIC_SHORT_URL_BASE || window.location.origin).replace(/\/$/, '')
-const isExpired = value => Boolean(value) && new Date(value).getTime() < Date.now()
-const formatDate = value => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 export default function App() {
   const [form, setForm] = useState({ url: '', alias: '', expiry: '' })
-  const [links, setLinks] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [listError, setListError] = useState('')
+  const [user, setUser] = useState(null)
+  const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState('')
-  const [search, setSearch] = useState('')
 
-  const load = useCallback(async () => {
-    try {
-      const data = await getUrls()
-      setLinks(Array.isArray(data) ? data : [])
-      setListError('')
-    } catch (e) {
-      setListError(e.message)
-    } finally {
-      setLoading(false)
-    }
+  useEffect(() => {
+    let subscription
+    getClient().then(client => {
+      subscription = client?.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null)).data.subscription
+    })
+    return () => subscription?.unsubscribe()
   }, [])
-
-  // Fetch once on mount; state is only set after the request resolves.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load() }, [load])
 
   const field = name => ({ value: form[name], onChange: e => setForm({ ...form, [name]: e.target.value }) })
 
@@ -51,7 +41,7 @@ export default function App() {
       if (!data?.shortUrl) throw new Error('The server did not return a short link. Try again.')
       setResult(data.shortUrl)
       setForm({ url: '', alias: '', expiry: '' })
-      await load()
+      setVersion(v => v + 1)
     } catch (e) {
       setError(e.message)
     } finally {
@@ -69,15 +59,12 @@ export default function App() {
     }
   }
 
-  const query = search.trim().toLowerCase()
-  const shown = links
-      .filter(l => `${l.originalUrl} ${l.shortCode}`.toLowerCase().includes(query))
-      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-
   return (
       <>
         <header className="hero">
-          <nav><a href="/" className="brand">linksy</a><a href="#links">My links</a></nav>
+          <nav><a href="/" className="brand">linksy</a>{user
+          ? <a href="/" onClick={async e => { e.preventDefault(); (await getClient()).auth.signOut() }}>Sign out</a>
+          : <a href="#account">Sign in</a>}</nav>
           <h1>Make long links short</h1>
           <p>Paste a link, get a short one you can share anywhere.</p>
         </header>
@@ -106,36 +93,7 @@ export default function App() {
             )}
           </form>
 
-          <section id="links">
-            <div className="list-head">
-              <h2>My links</h2>
-              <input type="search" aria-label="Search links" placeholder="Search links" value={search} onChange={e => setSearch(e.target.value)} />
-              <button type="button" onClick={load}>Refresh</button>
-            </div>
-            {listError && <p className="error" role="alert">{listError}</p>}
-            {loading && <p className="empty">Loading your links…</p>}
-            {!loading && !listError && !shown.length && (
-                <p className="empty">{query ? 'No links match your search.' : 'No links yet. Shorten your first one above.'}</p>
-            )}
-            <ul>
-              {shown.map(l => {
-                const short = `${base}/${l.shortCode}`
-                return (
-                    <li key={l.shortCode}>
-                      <div className="info">
-                        <a href={short} target="_blank" rel="noreferrer">{short.replace(/^https?:\/\//, '')}</a>
-                        <span title={l.originalUrl}>{l.originalUrl}</span>
-                      </div>
-                      <small>
-                        {Number(l.clickCount) || 0} clicks
-                        {l.expiryDate && <em>{isExpired(l.expiryDate) ? 'Expired' : `Expires ${formatDate(l.expiryDate)}`}</em>}
-                      </small>
-                      <button type="button" onClick={() => copy(short)}>{copied === short ? 'Copied' : 'Copy'}</button>
-                    </li>
-                )
-              })}
-            </ul>
-          </section>
+        {user ? <MyLinks key={`${user.id}-${version}`} copy={copy} copied={copied} /> : <Account />}
         </main>
       </>
   )

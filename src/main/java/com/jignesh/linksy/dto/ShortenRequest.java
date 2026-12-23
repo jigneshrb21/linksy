@@ -1,5 +1,7 @@
 package com.jignesh.linksy.dto;
 
+import jakarta.validation.constraints.Future;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -18,6 +20,7 @@ public class ShortenRequest {
             message = "Alias must be up to 32 letters, numbers, - or _, and not api, health or assets")
     private String customAlias;
 
+    @Future(message = "Expiry must be in the future")
     private LocalDateTime expiryDate;
 
     public String getOriginalUrl() {

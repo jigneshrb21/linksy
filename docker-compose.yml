@@ -12,7 +12,8 @@ services:
       DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in your .env file}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
-      ADMIN_API_KEY: ${ADMIN_API_KEY:?Set a strong ADMIN_API_KEY in your .env file}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75.0 -XX:+UseContainerSupport}
     expose:

@@ -1,5 +1,8 @@
 package com.jignesh.linksy.controller;
 
+import com.jignesh.linksy.config.SupabaseAuth;
+import org.springframework.beans.factory.annotation.Autowired;
+
 import com.jignesh.linksy.dto.ShortenRequest;
 import com.jignesh.linksy.service.LinksyService;
 import jakarta.validation.Valid;
@@ -19,12 +22,16 @@ public class LinksyController {
 
     private final LinksyService linksyService;
 
+    @Autowired
+    private SupabaseAuth auth;
+
     public LinksyController(LinksyService linksyService) {
         this.linksyService = linksyService;
     }
 
     @PostMapping("/api/shorten")
-    public ResponseEntity<Map<String, String>> shortenUrl(@Valid @RequestBody ShortenRequest request) {
+    public ResponseEntity<Map<String, String>> shortenUrl(@Valid @RequestBody ShortenRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
         // An address the redirect cannot parse would fail later, so reject it now.
         try {
             URI.create(request.getOriginalUrl());
@@ -39,9 +46,17 @@ public class LinksyController {
             return ResponseEntity.badRequest().body(Map.of("error", "This is already a Linksy link."));
         }
 
-        String shortCode = linksyService.shortenUrl(request.getOriginalUrl(), request.getCustomAlias(), request.getExpiryDate());
+        String ownerId = authorization == null ? null : auth.userId(authorization);
+        String shortCode = ownerId == null
+                ? linksyService.shortenUrl(request.getOriginalUrl(), request.getCustomAlias(), request.getExpiryDate())
+                : linksyService.shortenUrl(request.getOriginalUrl(), request.getCustomAlias(), request.getExpiryDate(), ownerId);
         String shortUrl = baseUrl + "/" + shortCode;
         return ResponseEntity.ok(Map.of("shortUrl", shortUrl));
+    }
+
+    @GetMapping("/api/config")
+    public Map<String, String> config() {
+        return auth.publicConfig();
     }
 
     @GetMapping("/api/health")
@@ -51,8 +66,9 @@ public class LinksyController {
     }
 
     @GetMapping("/api/urls")
-    public ResponseEntity<?> getAllUrls() {
-        return ResponseEntity.ok(linksyService.getAllUrls());
+    public ResponseEntity<?> getAllUrls(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok(linksyService.getUrls(auth.userId(authorization)));
     }
 
     @GetMapping("/{shortCode}")

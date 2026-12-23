@@ -25,12 +25,18 @@ public class LinksyService {
 
     @Transactional
     public String shortenUrl(String originalUrl, String customAlias, LocalDateTime expiryDate) {
+        return shortenUrl(originalUrl, customAlias, expiryDate, null);
+    }
+
+    @Transactional
+    public String shortenUrl(String originalUrl, String customAlias, LocalDateTime expiryDate, String ownerId) {
         // Without a custom alias, reuse the link already made for this URL and expiry date.
         if (customAlias == null || customAlias.isBlank()) {
             for (UrlMapping existing : urlMappingRepository.findByOriginalUrl(originalUrl)) {
                 boolean expired = existing.getExpiryDate() != null
                         && existing.getExpiryDate().isBefore(LocalDateTime.now());
                 if (existing.getShortCode() != null && !expired
+                        && Objects.equals(existing.getOwnerId(), ownerId)
                         && Objects.equals(existing.getExpiryDate(), expiryDate)) {
                     return existing.getShortCode();
                 }
@@ -42,6 +48,7 @@ public class LinksyService {
         mapping.setCreatedAt(LocalDateTime.now());
         mapping.setClickCount(0L);
         mapping.setExpiryDate(expiryDate);
+        mapping.setOwnerId(ownerId);
 
         if (customAlias != null && !customAlias.isBlank()) {
             if (urlMappingRepository.findByShortCode(customAlias).isPresent()) {
@@ -72,8 +79,7 @@ public class LinksyService {
             throw new LinkExpiredException(shortCode);
         }
 
-        mapping.setClickCount(mapping.getClickCount() + 1);
-        urlMappingRepository.save(mapping);
+        urlMappingRepository.addClick(mapping.getId());
 
         return mapping.getOriginalUrl();
     }
@@ -82,8 +88,8 @@ public class LinksyService {
         urlMappingRepository.count();
     }
 
-    public List<UrlResponse> getAllUrls() {
-        return urlMappingRepository.findAll().stream()
+    public List<UrlResponse> getUrls(String ownerId) {
+        return urlMappingRepository.findTop200ByOwnerIdOrderByCreatedAtDesc(ownerId).stream()
                 .map(UrlResponse::fromEntity)
                 .toList();
     }

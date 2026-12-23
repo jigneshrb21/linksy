@@ -24,6 +24,16 @@ public class UrlMapping {
     @Column(nullable = false)
     private Long clickCount = 0L;
 
+    private String ownerId;
+
+    public String getOwnerId() {
+        return ownerId;
+    }
+
+    public void setOwnerId(String ownerId) {
+        this.ownerId = ownerId;
+    }
+
     public UrlMapping() {
     }
 

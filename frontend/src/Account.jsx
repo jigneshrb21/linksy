@@ -1,0 +1,34 @@
+import { useState } from 'react'
+import { getClient } from './auth'
+
+export default function Account() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [message, setMessage] = useState('')
+
+  async function submit(event) {
+    event.preventDefault()
+    const creating = event.nativeEvent.submitter?.value === 'signup'
+    setMessage('Please wait…')
+    const client = await getClient()
+    if (!client) return setMessage('Sign-in is not available right now.')
+    const credentials = { email, password }
+    const { data, error } = creating
+      ? await client.auth.signUp({ ...credentials, options: { emailRedirectTo: window.location.origin } })
+      : await client.auth.signInWithPassword(credentials)
+    if (error) return setMessage(error.message)
+    setMessage(data.session ? '' : 'Check your email to confirm your account.')
+  }
+
+  return (
+    <form id="account" className="account" onSubmit={submit}>
+      <h2>Sign in to keep your links</h2>
+      <p>Only you can see your list and click counts.</p>
+      <input type="email" required aria-label="Email" placeholder="Email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
+      <input type="password" required minLength={8} aria-label="Password" placeholder="Password (8+ characters)" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
+      <button value="signin">Sign in</button>
+      <button value="signup">Create account</button>
+      <p role="status">{message}</p>
+    </form>
+  )
+}

@@ -1,12 +1,17 @@
+import { getClient } from '../auth';
+
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 async function request(path, options = {}) {
   let response;
+  const client = await getClient();
+  const token = client && (await client.auth.getSession()).data.session?.access_token;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       ...options,
       headers: {
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
     });

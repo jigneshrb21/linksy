@@ -24,6 +24,15 @@ export default function Account() {
     <form id="account" className="account" onSubmit={submit}>
       <h2>Sign in to keep your links</h2>
       <p>Only you can see your list and click counts.</p>
+        <button type="button" onClick={async () => {
+            const client = await getClient()
+            if (!client) return setMessage('Sign-in is not available right now.')
+            const { error } = await client.auth.signInWithOAuth({
+                provider: 'google',
+                options: { redirectTo: window.location.origin },
+            })
+            if (error) setMessage(error.message)
+        }}>Continue with Google</button>
       <input type="email" required aria-label="Email" placeholder="Email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
       <input type="password" required minLength={8} aria-label="Password" placeholder="Password (8+ characters)" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
       <button value="signin">Sign in</button>

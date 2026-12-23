@@ -33,35 +33,42 @@ export default function MyLinks({ copy, copied }) {
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
 
   return (
-          <section id="links">
-            <div className="list-head">
-              <h2>My links</h2>
-              <input type="search" aria-label="Search links" placeholder="Search links" value={search} onChange={e => setSearch(e.target.value)} />
-              <button type="button" onClick={load}>Refresh</button>
-            </div>
-            {listError && <p className="error" role="alert">{listError}</p>}
-            {loading && <p className="empty">Loading your links…</p>}
-            {!loading && !listError && !shown.length && (
-                <p className="empty">{query ? 'No links match your search.' : 'No links yet. Shorten your first one above.'}</p>
-            )}
-            <ul>
-              {shown.map(l => {
-                const short = `${base}/${l.shortCode}`
-                return (
-                    <li key={l.shortCode}>
-                      <div className="info">
-                        <a href={short} target="_blank" rel="noreferrer">{short.replace(/^https?:\/\//, '')}</a>
-                        <span title={l.originalUrl}>{l.originalUrl}</span>
-                      </div>
-                      <small>
-                        {Number(l.clickCount) || 0} clicks
-                        {l.expiryDate && <em>{isExpired(l.expiryDate) ? 'Expired' : `Expires ${formatDate(l.expiryDate)}`}</em>}
-                      </small>
-                      <button type="button" onClick={() => copy(short)}>{copied === short ? 'Copied' : 'Copy'}</button>
-                    </li>
-                )
-              })}
-            </ul>
-          </section>
+      <section id="links">
+        <div className="list-head">
+          <h2>My links</h2>
+          <input type="search" aria-label="Search links" placeholder="Search links" value={search} onChange={e => setSearch(e.target.value)} />
+          <button type="button" onClick={load}>Refresh</button>
+        </div>
+        {listError && <p className="error" role="alert">{listError}</p>}
+        {loading && <p className="empty">Loading your links…</p>}
+        {!loading && !listError && !shown.length && (
+            <p className="empty">{query ? 'No links match your search.' : 'No links yet. Shorten your first one above.'}</p>
+        )}
+        {links.length > 0 && (
+            <dl className="stats">
+              <div><dt>Links</dt><dd>{links.length}</dd></div>
+              <div><dt>Total clicks</dt><dd>{links.reduce((sum, l) => sum + (Number(l.clickCount) || 0), 0)}</dd></div>
+              <div><dt>Active</dt><dd>{links.filter(l => !isExpired(l.expiryDate)).length}</dd></div>
+            </dl>
+        )}
+        <ul>
+          {shown.map(l => {
+            const short = `${base}/${l.shortCode}`
+            return (
+                <li key={l.shortCode}>
+                  <div className="info">
+                    <a href={short} target="_blank" rel="noreferrer">{short.replace(/^https?:\/\//, '')}</a>
+                    <span title={l.originalUrl}>{l.originalUrl}</span>
+                  </div>
+                  <small>
+                    {Number(l.clickCount) || 0} clicks
+                    {l.expiryDate && <em>{isExpired(l.expiryDate) ? 'Expired' : `Expires ${formatDate(l.expiryDate)}`}</em>}
+                  </small>
+                  <button type="button" onClick={() => copy(short)}>{copied === short ? 'Copied' : 'Copy'}</button>
+                </li>
+            )
+          })}
+        </ul>
+      </section>
   )
 }

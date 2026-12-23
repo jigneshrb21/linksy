@@ -23,6 +23,9 @@ export default function App() {
     return () => subscription?.unsubscribe()
   }, [])
 
+  // Google accounts provide a full name; email accounts fall back to the part before @.
+  const name = (user?.user_metadata?.full_name || user?.email || '').split(/[ @]/)[0]
+
   const field = name => ({ value: form[name], onChange: e => setForm({ ...form, [name]: e.target.value }) })
 
   async function submit(event) {
@@ -61,18 +64,33 @@ export default function App() {
 
   return (
       <>
-        <header className="hero">
-          <nav><a href="/" className="brand">linksy</a>{user
-          ? <a href="/" onClick={async e => { e.preventDefault(); (await getClient()).auth.signOut() }}>Sign out</a>
-          : <a href="#account">Sign in</a>}</nav>
-          <h1>Make long links short</h1>
-          <p>Paste a link, get a short one you can share anywhere.</p>
+        <div className="glow" aria-hidden="true"><i /><i /><i /></div>
+
+        <header className="topbar">
+          <nav><a href="/" className="brand">linksy</a>{user ? (
+              <div className="who">
+                <span className="avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
+                <span className="hello">Welcome, <b>{name}</b></span>
+                <button type="button" onClick={async () => (await getClient()).auth.signOut()}>Sign out</button>
+              </div>
+          ) : <a href="#account">Sign in</a>}</nav>
         </header>
+
+        <div className="hero">
+          <h1>Long links,<br /><span>made short.</span></h1>
+          <div className="demo" aria-hidden="true">
+            <span className="long">university.edu/departments/computer/projects/2026/final-report</span>
+            <span className="short">linksy/report</span>
+          </div>
+        </div>
 
         <main>
           <form className="card" onSubmit={submit}>
             <label htmlFor="url">Long link</label>
-            <input id="url" type="url" required maxLength={2048} placeholder="https://example.com/a/very/long/address" {...field('url')} />
+            <div className="bar">
+              <input id="url" type="url" required maxLength={2048} placeholder="Paste your long link" {...field('url')} />
+              <button className="primary" disabled={busy}>{busy ? <><i className="spin" />Shortening</> : 'Shorten'}</button>
+            </div>
             <div className="options">
               <div>
                 <label htmlFor="alias">Alias (optional)</label>
@@ -83,7 +101,6 @@ export default function App() {
                 <input id="expiry" type="date" min={new Date().toLocaleDateString('en-CA')} {...field('expiry')} />
               </div>
             </div>
-            <button className="primary" disabled={busy}>{busy ? 'Shortening…' : 'Shorten link'}</button>
             {error && <p className="error" role="alert">{error}</p>}
             {result && (
                 <div className="result" role="status">
@@ -93,8 +110,16 @@ export default function App() {
             )}
           </form>
 
-        {user ? <MyLinks key={`${user.id}-${version}`} copy={copy} copied={copied} /> : <Account />}
+          {user ? <MyLinks key={`${user.id}-${version}`} copy={copy} copied={copied} /> : <Account />}
+
+          <section className="steps" aria-label="How it works">
+            <div><b>1</b><h3>Paste</h3><p>Drop in any long web address.</p></div>
+            <div><b>2</b><h3>Personalise</h3><p>Add an alias or an expiry date if you like.</p></div>
+            <div><b>3</b><h3>Share</h3><p>Copy your short link. Sign in to track its clicks.</p></div>
+          </section>
         </main>
+
+        <footer>Linksy · A college project</footer>
       </>
   )
 }

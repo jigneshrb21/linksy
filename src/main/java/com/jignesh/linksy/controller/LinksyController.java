@@ -31,7 +31,7 @@ public class LinksyController {
 
     @PostMapping("/api/shorten")
     public ResponseEntity<Map<String, String>> shortenUrl(@Valid @RequestBody ShortenRequest request,
-            @RequestHeader(value = "Authorization", required = false) String authorization) {
+                                                          @RequestHeader(value = "Authorization", required = false) String authorization) {
         // An address the redirect cannot parse would fail later, so reject it now.
         try {
             URI.create(request.getOriginalUrl());
@@ -57,6 +57,13 @@ public class LinksyController {
     @GetMapping("/api/config")
     public Map<String, String> config() {
         return auth.publicConfig();
+    }
+
+    @DeleteMapping("/api/urls/{shortCode}")
+    public ResponseEntity<Void> deleteUrl(@PathVariable String shortCode,
+                                          @RequestHeader(value = "Authorization", required = false) String authorization) {
+        linksyService.deleteUrl(shortCode, auth.userId(authorization));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/api/health")

@@ -48,3 +48,7 @@ export function shortenUrl({ originalUrl, customAlias, expiryDate }) {
 export function getUrls() {
   return request('/api/urls');
 }
+
+export function deleteUrl(shortCode) {
+  return request(`/api/urls/${encodeURIComponent(shortCode)}`, { method: 'DELETE' });
+}

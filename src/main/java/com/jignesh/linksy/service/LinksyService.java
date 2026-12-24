@@ -94,6 +94,15 @@ public class LinksyService {
         return mapping.getOriginalUrl();
     }
 
+    @Transactional
+    public void deleteUrl(String shortCode, String ownerId) {
+        // Someone else's link is reported as missing, so its existence is not revealed.
+        UrlMapping mapping = urlMappingRepository.findByShortCode(shortCode)
+                .filter(found -> ownerId.equals(found.getOwnerId()))
+                .orElseThrow(() -> new ShortCodeNotFoundException(shortCode));
+        urlMappingRepository.delete(mapping);
+    }
+
     public void checkDatabaseConnection() {
         urlMappingRepository.count();
     }

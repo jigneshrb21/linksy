@@ -64,7 +64,6 @@ export default function App() {
 
   return (
       <>
-        <div className="glow" aria-hidden="true"><i /><i /><i /></div>
 
         <header className="topbar">
           <nav><a href="/" className="brand">linksy</a>{user ? (
@@ -77,10 +76,23 @@ export default function App() {
         </header>
 
         <div className="hero">
-          <h1>Long links,<br /><span>made short.</span></h1>
-          <div className="demo" aria-hidden="true">
-            <span className="long">university.edu/departments/computer/projects/2026/final-report</span>
-            <span className="short">linksy/report</span>
+          <svg className="routes" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            {[40, 130, 220, 310, 400, 490].map((y, i) => (
+                <path key={y} style={{ animationDelay: `${i * -1.3}s` }} d={`M-20 ${y} C 380 ${y}, 520 ${520 - y}, 860 260 S 1200 260, 1460 260`} />
+            ))}
+          </svg>
+          <div className="wrap">
+            <div>
+              <h1>Long links,<br /><span>made short.</span></h1>
+              <p>Shorten an address, give it a name you will remember, and see every click.</p>
+            </div>
+            <div className="flow" aria-hidden="true">
+              <code>college.edu/departments/computer/2026/final-report.pdf</code>
+              <code>forms.example.com/d/e/1FAIpQLSd9/viewform?usp=sharing</code>
+              <code>drive.example.com/file/d/8Hk2mQ/view?usp=drive_link</code>
+              <i />
+              <strong>linksy/report</strong>
+            </div>
           </div>
         </div>
 

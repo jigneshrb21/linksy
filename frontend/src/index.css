@@ -1,4 +1,4 @@
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap');
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:#fafaf7;color:#0e1a3a;font:16px/1.6 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:#f4f6fb radial-gradient(#0b14331a 1px,transparent 1.5px) 0 0/24px 24px;color:#0b1433;font:16px/1.6 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}

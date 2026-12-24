@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getUrls } from './services/api'
+import { deleteUrl, getUrls } from './services/api'
 
 const base = (import.meta.env.VITE_PUBLIC_SHORT_URL_BASE || window.location.origin).replace(/\/$/, '')
 const isExpired = value => Boolean(value) && new Date(value).getTime() < Date.now()
@@ -26,6 +26,16 @@ export default function MyLinks({ copy, copied }) {
   // Fetch once on mount; state is only set after the request resolves.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
+
+  async function remove(shortCode) {
+    if (!window.confirm('Delete this link? Anyone who has it will no longer be able to open it.')) return
+    try {
+      await deleteUrl(shortCode)
+      await load()
+    } catch (e) {
+      setListError(e.message)
+    }
+  }
 
   const query = search.trim().toLowerCase()
   const shown = links
@@ -61,10 +71,11 @@ export default function MyLinks({ copy, copied }) {
                     <span title={l.originalUrl}>{l.originalUrl}</span>
                   </div>
                   <small>
-                    {Number(l.clickCount) || 0} clicks
+                    {Number(l.clickCount) || 0} {Number(l.clickCount) === 1 ? 'click' : 'clicks'}
                     {l.expiryDate && <em>{isExpired(l.expiryDate) ? 'Expired' : `Expires ${formatDate(l.expiryDate)}`}</em>}
                   </small>
                   <button type="button" onClick={() => copy(short)}>{copied === short ? 'Copied' : 'Copy'}</button>
+                  <button type="button" className="danger" onClick={() => remove(l.shortCode)}>Delete</button>
                 </li>
             )
           })}

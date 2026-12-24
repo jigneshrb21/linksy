@@ -6,10 +6,10 @@ import com.jignesh.linksy.exception.LinkExpiredException;
 import com.jignesh.linksy.exception.ShortCodeNotFoundException;
 import com.jignesh.linksy.model.UrlMapping;
 import com.jignesh.linksy.repository.UrlMappingRepository;
-import com.jignesh.linksy.util.Base62Encoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -17,6 +17,9 @@ import java.util.Objects;
 @Service
 public class LinksyService {
 
+    private static final String ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    private final SecureRandom random = new SecureRandom();
     private final UrlMappingRepository urlMappingRepository;
 
     public LinksyService(UrlMappingRepository urlMappingRepository) {
@@ -59,16 +62,23 @@ public class LinksyService {
             return customAlias;
         }
 
-        UrlMapping saved = urlMappingRepository.save(mapping);
-        String code = Base62Encoder.encode(saved.getId());
-        // A custom alias may already use this generated code.
+        String code = randomCode();
         while (urlMappingRepository.findByShortCode(code).isPresent()) {
-            code = code + "-";
+            code = randomCode();
         }
-        saved.setShortCode(code);
-        urlMappingRepository.save(saved);
+        mapping.setShortCode(code);
+        urlMappingRepository.save(mapping);
 
-        return saved.getShortCode();
+        return code;
+    }
+
+    // Random codes, so one link does not reveal the next.
+    private String randomCode() {
+        StringBuilder code = new StringBuilder(7);
+        for (int i = 0; i < 7; i++) {
+            code.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+        }
+        return code.toString();
     }
 
     public String getOriginalUrl(String shortCode) {

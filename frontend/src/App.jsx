@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react'
 import { shortenUrl } from './services/api'
 import { getClient } from './auth'
-import Account from './Account'
-import MyLinks from './MyLinks'
+import Account, { NewPassword } from './Account'
+import Dashboard from './Dashboard'
 import './App.css'
 
 
 export default function App() {
   const [form, setForm] = useState({ url: '', alias: '', expiry: '' })
   const [user, setUser] = useState(null)
-  const [version, setVersion] = useState(0)
+  const [recovering, setRecovering] = useState(false)
+  const [page, setPage] = useState(window.location.hash)
+
+  useEffect(() => {
+    const change = () => { setPage(window.location.hash); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
   const [error, setError] = useState('')
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState(false)
@@ -18,7 +25,10 @@ export default function App() {
   useEffect(() => {
     let subscription
     getClient().then(client => {
-      subscription = client?.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null)).data.subscription
+      subscription = client?.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+        setUser(session?.user ?? null)
+      }).data.subscription
     })
     return () => subscription?.unsubscribe()
   }, [])
@@ -44,7 +54,6 @@ export default function App() {
       if (!data?.shortUrl) throw new Error('The server did not return a short link. Try again.')
       setResult(data.shortUrl)
       setForm({ url: '', alias: '', expiry: '' })
-      setVersion(v => v + 1)
     } catch (e) {
       setError(e.message)
     } finally {
@@ -62,18 +71,48 @@ export default function App() {
     }
   }
 
+  const leave = () => { setRecovering(false); window.location.hash = '' }
+
+  if (recovering || (page === '#login' && !user)) {
+    return (
+        <div className="auth-page">
+          <a href="#" className="brand" onClick={leave}>linksy</a>
+          {recovering ? <NewPassword done={leave} /> : <Account />}
+          <a href="#" onClick={leave}>Back to home</a>
+        </div>
+    )
+  }
+
+  const header = (
+      <header className="topbar">
+        <nav>
+          <a href="#" className="brand">linksy</a>
+          {user ? (
+              <div className="who">
+                <a href="#dashboard" className="profile" title="Open your dashboard">
+                  <span className="avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
+                  <span className="hello">Welcome, <b>{name}</b></span>
+                </a>
+                <button type="button" onClick={async () => { await (await getClient()).auth.signOut(); leave() }}>Sign out</button>
+              </div>
+          ) : <a href="#login">Sign in</a>}
+        </nav>
+      </header>
+  )
+
+  if (page === '#dashboard' && user) {
+    return (
+        <>
+          {header}
+          <Dashboard user={user} name={name} copy={copy} copied={copied} />
+        </>
+    )
+  }
+
   return (
       <>
 
-        <header className="topbar">
-          <nav><a href="/" className="brand">linksy</a>{user ? (
-              <div className="who">
-                <span className="avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
-                <span className="hello">Welcome, <b>{name}</b></span>
-                <button type="button" onClick={async () => (await getClient()).auth.signOut()}>Sign out</button>
-              </div>
-          ) : <a href="#account">Sign in</a>}</nav>
-        </header>
+        {header}
 
         <div className="hero">
           <svg className="routes" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -122,7 +161,9 @@ export default function App() {
             )}
           </form>
 
-          {user ? <MyLinks key={`${user.id}-${version}`} copy={copy} copied={copied} /> : <Account />}
+          <p className="empty">
+            {user ? <a href="#dashboard">Open your dashboard to manage your links →</a> : <><a href="#login">Sign in</a> to save your links and see their clicks.</>}
+          </p>
 
           <section className="steps" aria-label="How it works">
             <div><b>1</b><h3>Paste</h3><p>Drop in any long web address.</p></div>

@@ -1,5 +1,6 @@
 package com.jignesh.linksy.exception;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.ErrorResponse;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,9 +21,8 @@ public class GlobalExceptionHandler {
     private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ShortCodeNotFoundException.class)
-    public ResponseEntity<Map<String, String>> handleShortCodeNotFound(ShortCodeNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", ex.getMessage()));
+    public ResponseEntity<Object> handleShortCodeNotFound(ShortCodeNotFoundException ex, HttpServletRequest request) {
+        return missing(request, HttpStatus.NOT_FOUND, ex.getMessage(), "Link not found", "Check the address, or ask the sender for a new link.");
     }
 
     @ExceptionHandler(AliasAlreadyExistsException.class)
@@ -32,9 +32,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(LinkExpiredException.class)
-    public ResponseEntity<Map<String, String>> handleLinkExpired(LinkExpiredException ex) {
-        return ResponseEntity.status(HttpStatus.GONE)
-                .body(Map.of("error", ex.getMessage()));
+    public ResponseEntity<Object> handleLinkExpired(LinkExpiredException ex, HttpServletRequest request) {
+        return missing(request, HttpStatus.GONE, ex.getMessage(), "This link has expired", "Ask the sender for a new link.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -68,5 +67,22 @@ public class GlobalExceptionHandler {
         logger.error("Unexpected error occurred", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "An unexpected error occurred. Please try again later."));
+    }
+
+    // People opening a short link get a page; API clients keep getting JSON.
+    private ResponseEntity<Object> missing(HttpServletRequest request, HttpStatus status, String error,
+                                           String title, String text) {
+        String accept = request.getHeader("Accept");
+        if (accept == null || !accept.contains("text/html") || request.getRequestURI().startsWith("/api/")) {
+            return ResponseEntity.status(status).body(Map.of("error", error));
+        }
+        String page = """
+                <!doctype html><html lang="en"><meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1"><title>%s - Linksy</title>
+                <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1433;color:#fff;font-family:system-ui,sans-serif;text-align:center">
+                <main style="padding:24px"><h1>%s</h1><p style="color:#c3cdee">%s</p>
+                <a href="/" style="color:#4ade9f;font-weight:700">Go to Linksy</a></main></body></html>
+                """.formatted(title, title, text);
+        return ResponseEntity.status(status).header("Content-Type", "text/html;charset=UTF-8").body(page);
     }
 }

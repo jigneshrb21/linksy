@@ -4,6 +4,13 @@
 
 A containerized URL-shortening application built with Java 25, Spring Boot, React, Nginx, and PostgreSQL. The backend uses Spring Data JPA/Hibernate and is designed to run with Supabase PostgreSQL. The frontend is a Vite/React single-page application served by an unprivileged Nginx container.
 
+## Features
+
+- Short links with random 7-character codes, custom aliases and expiry dates
+- Sign-in with email or Google (Supabase Auth), with password reset
+- Private link list with click counts and deletion
+- Rate limiting, and friendly pages for missing or expired links
+
 ## Architecture
 
 ```text
@@ -32,22 +39,16 @@ A containerized URL-shortening application built with Java 25, Spring Boot, Reac
 
 ## API
 
-| Method | Endpoint | Description |
+| Method | Path | Access |
 |---|---|---|
-| `POST` | `/api/shorten` | Creates a short link. Accepts `originalUrl`, optional `customAlias`, and optional `expiryDate`. |
-| `GET` | `/api/urls` | Returns link records for the private workspace. Public: no authentication. |
-| `GET` | `/api/health` | Lightweight container health endpoint. |
-| `GET` | `/{shortCode}` | Redirects to the original URL (HTTP 302); expired links return HTTP 410. |
+| `POST` | `/api/shorten` | Public, rate limited. Signed-in users own the link. |
+| `GET` | `/api/urls` | Signed in: your latest 200 links |
+| `DELETE` | `/api/urls/{shortCode}` | Signed in: owner only |
+| `GET` | `/api/config` | Public Supabase settings |
+| `GET` | `/api/health` | Health check |
+| `GET` | `/{shortCode}` | Redirects to the original URL |
 
-Example:
-
-```bash
-curl -X POST http://localhost:8080/api/shorten \
-  -H "Content-Type: application/json" \
-  -d '{"originalUrl":"https://example.com/a/long/path"}'
-```
-
-The dashboard has no authentication: anyone who can open the site can see every saved link and its click count. Do not shorten private or sensitive URLs.
+Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on the backend. Run tests with `./mvnw test`.
 
 ## Run with Docker Compose
 
@@ -59,7 +60,7 @@ The dashboard has no authentication: anyone who can open the site can see every 
    Copy-Item .env.example .env
    ```
 
-3. Edit `.env` and provide the Supabase PostgreSQL **session pooler** JDBC URL, username, and password. `docker-compose.yml` still expects `ADMIN_API_KEY` to be set, so keep any placeholder value; the application does not use it.
+3. Edit `.env` and provide the Supabase PostgreSQL **session pooler** JDBC URL, username, and password.
 
 4. Set `APP_BASE_URL` to the public origin where Nginx is reachable. For local Compose, use:
 
@@ -157,25 +158,11 @@ The frontend example environment points Vite to `http://localhost:8080` for loca
 
 For the container build, `.env` is excluded and the API base remains relative so Nginx can proxy `/api` on the same origin.
 
-## Production notes
+## Known limitations
 
-- Keep `.env` and all provider secrets out of Git. `.env.example` contains placeholders only.
-- Use HTTPS at the public ingress.
-- Add user accounts and per-user link ownership before storing anything private.
-- Public URL shortening remains available to callers. Nginx applies a basic per-IP limit of 30 creation requests per minute with a small burst allowance; add abuse detection, bot protection, and monitoring before operating this as a public high-volume service.
-- Redis caching on the redirect path (`shortCode → originalUrl`) can reduce database load on frequent reads.
-- Database schema changes should eventually move from `spring.jpa.hibernate.ddl-auto=update` to versioned Flyway/Liquibase migrations.
-- Monitor provider limits, container memory, database connection limits, and logs. Free hosting tiers and their limits can change.
-- Custom expiry dates and alias support are implemented in the application.
-
-## Future improvements
-
-- Redis caching for frequently accessed short links.
-- Proper user authentication and multi-user workspace support.
-- Analytics dashboard with geographic and traffic insights.
-- Improved abuse detection and bot protection.
-- Automated database migrations and integration testing.
-- Monitoring, structured logging, and application metrics.
+- No phishing or malware URL checks
+- Hibernate updates the schema; there are no versioned migrations
+- No monitoring; rate limit counts are kept in memory
 
 ## Author
 

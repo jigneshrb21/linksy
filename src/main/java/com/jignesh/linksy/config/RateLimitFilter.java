@@ -4,14 +4,15 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
+import java.time.Duration;
 
-/** Limits how many links can be created per minute. Counts are kept in memory. */
+/** Limits how many links can be created per minute. Counts are kept in Redis. */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
@@ -19,23 +20,27 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // The client address comes from a header that can be faked, so also cap the total.
     private static final int TOTAL = 200;
 
-    private final Map<String, Integer> counts = new HashMap<>();
-    private long minute;
-    private int total;
+    private final StringRedisTemplate redis;
 
-    private synchronized boolean allow(String client) {
-        long now = System.currentTimeMillis() / 60_000;
-        if (now != minute) {
-            minute = now;
-            total = 0;
-            counts.clear();
+    public RateLimitFilter(StringRedisTemplate redis) {
+        this.redis = redis;
+    }
+
+    private boolean allow(String client) {
+        String prefix = "rate:" + System.currentTimeMillis() / 60_000 + ":";
+        try {
+            return within(prefix + "ip:" + client, PER_CLIENT) && within(prefix + "total", TOTAL);
+        } catch (DataAccessException e) {
+            return true; // allow requests while Redis is down
         }
-        if (total >= TOTAL || counts.getOrDefault(client, 0) >= PER_CLIENT) {
-            return false;
+    }
+
+    private boolean within(String key, int limit) {
+        Long count = redis.opsForValue().increment(key);
+        if (count != null && count == 1) {
+            redis.expire(key, Duration.ofMinutes(2));
         }
-        total++;
-        counts.merge(client, 1, Integer::sum);
-        return true;
+        return count == null || count <= limit;
     }
 
     @Override

@@ -1,6 +1,12 @@
 name: linksy
 
 services:
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    networks:
+      - linksy-network
+
   backend:
     build:
       context: .
@@ -8,6 +14,7 @@ services:
     image: linksy-backend:local
     restart: unless-stopped
     environment:
+      REDIS_URL: redis://redis:6379
       DB_URL: ${DB_URL:?Set DB_URL in your .env file (use the Supabase session pooler JDBC URL)}
       DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in your .env file}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file}

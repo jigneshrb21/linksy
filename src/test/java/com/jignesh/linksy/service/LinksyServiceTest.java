@@ -15,7 +15,8 @@ import static org.mockito.Mockito.*;
 class LinksyServiceTest {
 
     private final UrlMappingRepository repository = mock(UrlMappingRepository.class);
-    private final LinksyService service = new LinksyService(repository);
+    private final LinkCache cache = mock(LinkCache.class);
+    private final LinksyService service = new LinksyService(repository, cache);
 
     @Test
     void onlyTheOwnerCanDelete() {
@@ -28,6 +29,7 @@ class LinksyServiceTest {
 
         service.deleteUrl("abc", "alice");
         verify(repository).delete(mapping);
+        verify(cache).evict("abc");
     }
 
     @Test

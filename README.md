@@ -1,15 +1,16 @@
 # Linksy 🔗
 
-**Live demo:** https://linksy-frontend.onrender.com
+**Live demo:** https://linksy-fronntend.onrender.com
 
-A containerized URL-shortening application built with Java 25, Spring Boot, React, Nginx, and PostgreSQL. The backend uses Spring Data JPA/Hibernate and is designed to run with Supabase PostgreSQL. The frontend is a Vite/React single-page application served by an unprivileged Nginx container.
+A containerized URL-shortening application built with Java 25, Spring Boot, React, Nginx, PostgreSQL, and Redis. The backend uses Spring Data JPA/Hibernate and is designed to run with Supabase PostgreSQL. The frontend is a Vite/React single-page application served by an unprivileged Nginx container.
 
 ## Features
 
 - Short links with random 7-character codes, custom aliases and expiry dates
 - Sign-in with email or Google (Supabase Auth), with password reset
 - Private link list with click counts and deletion
-- Rate limiting, and friendly pages for missing or expired links
+- Redis caching for faster repeat redirects
+- Redis-based rate limiting, and friendly pages for missing or expired links
 
 ## Architecture
 
@@ -26,14 +27,18 @@ A containerized URL-shortening application built with Java 25, Spring Boot, Reac
                              v
                    Backend container
                  Spring Boot REST API
-                             |
-                             v
-                   Supabase PostgreSQL
+                      +------+------+
+                      |             |
+                      v             v
+                    Redis   Supabase PostgreSQL
 ```
 
 - **Frontend:** React 19 + Vite, responsive dashboard, URL creation, custom aliases, expiry dates, link list, click totals, search, and status filters.
 - **Edge/reverse proxy:** Nginx serves static assets, applies a per-IP request limit to link creation, and forwards API and short-code redirect requests to Spring Boot.
 - **Backend:** Java 25, Spring Boot 4.1, Spring Data JPA, Hibernate, validation, and centralized exception handling.
+- **Cache:** Redis stores recently used short links for up to one hour, never longer than the link's expiry. Deleting a link removes it from the cache.
+- **Rate limiting:** Link creation is limited to 20 per minute per client and 200 per minute in total, counted in Redis.
+- **Fallback:** If Redis is unavailable, redirects read from the database and the backend's rate limit is skipped.
 - **Database:** Supabase PostgreSQL in deployment; H2 remains available for direct local backend development.
 - **Containers:** Separate multi-stage Docker images for frontend and backend, connected through a private Docker network in Compose.
 
@@ -106,6 +111,7 @@ Set these backend environment variables in the backend service's secret/environm
 DB_URL=jdbc:postgresql://<Supabase-session-pooler-host>:5432/postgres?sslmode=require
 DB_USERNAME=postgres.<project-ref>
 DB_PASSWORD=<database-password>
+REDIS_URL=redis://<redis-host>:6379
 APP_BASE_URL=https://<your-frontend-domain>
 CORS_ALLOWED_ORIGIN=https://<your-frontend-domain>
 ```
@@ -162,9 +168,13 @@ For the container build, `.env` is excluded and the API base remains relative so
 
 - No phishing or malware URL checks
 - Hibernate updates the schema; there are no versioned migrations
-- No monitoring; rate limit counts are kept in memory
+- No monitoring
 
-## Author
+## Authors
+
+**Mansi Wagh**
+
+GitHub: [github.com/mansiWagh88](https://github.com/mansiWagh88)
 
 **Jignesh Awasare**
 

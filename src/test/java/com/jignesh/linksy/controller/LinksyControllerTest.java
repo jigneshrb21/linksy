@@ -21,7 +21,7 @@ class LinksyControllerTest {
 
     @BeforeEach
     void setUp() {
-        LinksyService stubService = new LinksyService(null) {
+        LinksyService stubService = new LinksyService(null, null) {
             @Override
             public String shortenUrl(String originalUrl, String customAlias, LocalDateTime expiryDate) {
                 return "abc123";

@@ -21,9 +21,11 @@ public class LinksyService {
 
     private final SecureRandom random = new SecureRandom();
     private final UrlMappingRepository urlMappingRepository;
+    private final LinkCache linkCache;
 
-    public LinksyService(UrlMappingRepository urlMappingRepository) {
+    public LinksyService(UrlMappingRepository urlMappingRepository, LinkCache linkCache) {
         this.urlMappingRepository = urlMappingRepository;
+        this.linkCache = linkCache;
     }
 
     @Transactional
@@ -82,6 +84,13 @@ public class LinksyService {
     }
 
     public String getOriginalUrl(String shortCode) {
+        String cached = linkCache.get(shortCode);
+        if (cached != null) {
+            String[] parts = cached.split(" ", 2);
+            urlMappingRepository.addClick(Long.valueOf(parts[0]));
+            return parts[1];
+        }
+
         UrlMapping mapping = urlMappingRepository.findByShortCode(shortCode)
                 .orElseThrow(() -> new ShortCodeNotFoundException(shortCode));
 
@@ -90,6 +99,7 @@ public class LinksyService {
         }
 
         urlMappingRepository.addClick(mapping.getId());
+        linkCache.put(shortCode, mapping.getId(), mapping.getOriginalUrl(), mapping.getExpiryDate());
 
         return mapping.getOriginalUrl();
     }
@@ -101,6 +111,7 @@ public class LinksyService {
                 .filter(found -> ownerId.equals(found.getOwnerId()))
                 .orElseThrow(() -> new ShortCodeNotFoundException(shortCode));
         urlMappingRepository.delete(mapping);
+        linkCache.evict(shortCode);
     }
 
     public void checkDatabaseConnection() {
